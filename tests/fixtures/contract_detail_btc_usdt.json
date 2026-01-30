@@ -1,0 +1,73 @@
+{
+  "symbol": "BTC_USDT",
+  "displayName": "BTC_USDT",
+  "displayNameEn": "BTC_USDT",
+  "positionOpenType": 3,
+  "baseCoin": "BTC",
+  "quoteCoin": "USDT",
+  "settleCoin": "USDT",
+  "contractSize": 0.0001,
+  "minLeverage": 1,
+  "maxLeverage": 200,
+  "priceScale": 1,
+  "volScale": 0,
+  "amountScale": 4,
+  "priceUnit": 0.1,
+  "volUnit": 1,
+  "minVol": 1,
+  "maxVol": 1000000,
+  "bidLimitPriceRate": 0.1,
+  "askLimitPriceRate": 0.1,
+  "takerFeeRate": 0.0004,
+  "makerFeeRate": 0.0002,
+  "maintenanceMarginRate": 0.005,
+  "initialMarginRate": 0.01,
+  "liquidationFeeRate": 0.001,
+  "riskBaseVol": 50000,
+  "riskIncrVol": 50000,
+  "riskIncrMmr": 0.005,
+  "riskIncrImr": 0.01,
+  "riskLevelLimit": 10,
+  "state": 0,
+  "isNew": false,
+  "isHot": true,
+  "isHidden": false,
+  "conceptPlate": [],
+  "riskLimitCustom": [
+    {
+      "level": 1,
+      "maxVol": 50000,
+      "mmr": 0.005,
+      "imr": 0.01,
+      "maxLeverage": 200
+    },
+    {
+      "level": 2,
+      "maxVol": 100000,
+      "mmr": 0.01,
+      "imr": 0.02,
+      "maxLeverage": 100
+    },
+    {
+      "level": 3,
+      "maxVol": 200000,
+      "mmr": 0.015,
+      "imr": 0.03,
+      "maxLeverage": 66
+    },
+    {
+      "level": 4,
+      "maxVol": 500000,
+      "mmr": 0.02,
+      "imr": 0.04,
+      "maxLeverage": 50
+    },
+    {
+      "level": 5,
+      "maxVol": 1000000,
+      "mmr": 0.025,
+      "imr": 0.05,
+      "maxLeverage": 40
+    }
+  ]
+}
