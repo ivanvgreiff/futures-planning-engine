@@ -7,12 +7,14 @@ Provides commands for:
 - max: Calculate maximum order size
 - contract: Show contract specifications
 - reconcile: Compare simulator vs exchange
+- doubling: Simulate save-by-doubling short strategy
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+from decimal import Decimal
 from typing import Optional
 
 from mexc_perp_lab.config import MexcConfig, normalize_symbol
@@ -39,6 +41,13 @@ from mexc_perp_lab.exact.position_reader import (
     ExactModeError,
 )
 from mexc_perp_lab.exact.reconciliation import compare_simulator_vs_exact
+from mexc_perp_lab.strategies.doubling_short import (
+    StrategyParams,
+    simulate_doubling_short,
+    closed_form_ratio,
+    set_precision,
+    quantize,
+)
 
 
 def create_client() -> MexcFuturesClient:
@@ -312,6 +321,81 @@ def cmd_ping(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_doubling(args: argparse.Namespace) -> int:
+    """Simulate save-by-doubling short strategy."""
+    set_precision(60)
+    
+    # Build params
+    entry = Decimal(str(args.entry))
+    notional = Decimal(str(args.notional))
+    leverage = Decimal(str(args.leverage))
+    close_price = Decimal(str(args.close_price))
+    
+    target_liq = Decimal(str(args.target_liq)) if args.target_liq else None
+    
+    params = StrategyParams(
+        entry_price=entry,
+        initial_notional=notional,
+        leverage=leverage,
+        target_first_liq=target_liq,
+    )
+    
+    m = params.margin_fraction()
+    r = closed_form_ratio(m)
+    
+    results = simulate_doubling_short(params, steps=args.steps, close_price=close_price)
+    
+    # Print header (using ASCII for Windows compatibility)
+    print()
+    print("=" * 91)
+    print("  SAVE-BY-DOUBLING SHORT STRATEGY SIMULATION")
+    print("=" * 91)
+    print()
+    print(f"  Entry Price (P0):      {entry:,.2f}")
+    print(f"  Initial Notional (N0): {notional:,.2f} USDT")
+    print(f"  Leverage:              {leverage}x")
+    print(f"  Close Price:           {close_price:,.2f}")
+    print()
+    print(f"  Calibrated m:          {float(m):.10f}")
+    if target_liq:
+        print(f"  (calibrated from target liq: {target_liq:,.2f})")
+    else:
+        print(f"  (using textbook m = 1/L)")
+    print(f"  Geometric ratio r:     {float(r):.10f}")
+    print()
+    print("-" * 91)
+    print(f"{'Step':>4} | {'N_tot':>10} | {'P_avg':>12} | {'P_liq':>12} | {'IM_cum':>10} | {'PnL@liq':>10} | {'PnL@close':>12} | {'PnL/IM':>7}")
+    print("-" * 91)
+    
+    for s in results:
+        print(
+            f"{s.step:>4} | "
+            f"{float(s.total_notional):>10,.0f} | "
+            f"{float(quantize(s.avg_entry, 4)):>12,.4f} | "
+            f"{float(quantize(s.liq_price, 4)):>12,.4f} | "
+            f"{float(quantize(s.cum_initial_margin, 4)):>10,.4f} | "
+            f"{float(quantize(s.pnl_at_liq_touch, 4)):>10,.4f} | "
+            f"{float(quantize(s.pnl_at_close, 4)):>12,.4f} | "
+            f"{float(quantize(s.pnl_over_im, 4)):>7,.4f}"
+        )
+    
+    print("-" * 91)
+    print()
+    
+    # Summary
+    final = results[-1]
+    print("  Summary at final step:")
+    print(f"    Total notional:      {float(final.total_notional):,.0f} USDT")
+    print(f"    Total margin needed: {float(final.cum_initial_margin):,.2f} USDT")
+    print(f"    Liquidation price:   {float(final.liq_price):,.2f}")
+    print(f"    PnL if close @ {close_price:,.0f}: {float(final.pnl_at_close):,.2f} USDT")
+    print(f"    Return on margin:    {float(final.pnl_over_im) * 100:.2f}%")
+    print()
+    print("=" * 91)
+    
+    return 0
+
+
 def main() -> int:
     """CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -386,6 +470,42 @@ def main() -> int:
         help="Test API connectivity",
     )
     ping_parser.set_defaults(func=cmd_ping)
+    
+    # Doubling strategy command
+    doubling_parser = subparsers.add_parser(
+        "doubling",
+        help="Simulate save-by-doubling short strategy",
+        description=(
+            "Simulate a martingale-like short strategy that 'saves' positions "
+            "by doubling notional at each liquidation level. Uses an idealized "
+            "equity=0 liquidation model."
+        ),
+    )
+    doubling_parser.add_argument(
+        "--entry", type=float, default=65000,
+        help="Initial entry price P₀ (default: 65000)"
+    )
+    doubling_parser.add_argument(
+        "--notional", type=float, default=500,
+        help="Initial notional N₀ in USDT (default: 500)"
+    )
+    doubling_parser.add_argument(
+        "--leverage", type=float, default=7,
+        help="Leverage L (default: 7)"
+    )
+    doubling_parser.add_argument(
+        "--target-liq", type=float, default=None,
+        help="Target first liquidation price for calibration (calibrates m)"
+    )
+    doubling_parser.add_argument(
+        "--close-price", type=float, default=50000,
+        help="Price to calculate close PnL at (default: 50000)"
+    )
+    doubling_parser.add_argument(
+        "--steps", type=int, default=7,
+        help="Number of steps to simulate (default: 7)"
+    )
+    doubling_parser.set_defaults(func=cmd_doubling)
     
     args = parser.parse_args()
     return args.func(args)
